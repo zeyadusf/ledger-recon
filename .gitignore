@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+generated_data/data/raw/*
+injected_error.csv
+data/extract
