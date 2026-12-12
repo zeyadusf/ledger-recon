@@ -1,0 +1,280 @@
+version: 2
+
+models:
+  - name: stg_customer
+    description: "One row per customer from the source system."
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: gender
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['male', 'female']
+
+      - name: birth_date
+        data_tests:
+          - not_null
+
+      - name: joined_at
+        data_tests:
+          - not_null
+
+  - name: stg_customer_history
+    description: "SCD Type 2 from the source. One row per stable period of customer attributes."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [customer_id, valid_from]
+
+    columns:
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customer')
+                field: customer_id
+
+      - name: valid_from
+        data_tests:
+          - not_null
+
+      - name: segment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['mass', 'affluent', 'premium']
+
+      - name: kyc_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['verified', 'pending']
+
+      - name: risk_level
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['low', 'medium', 'high']
+
+  - name: stg_account
+    description: "One row per account. Each account belongs to one customer."
+    columns:
+      - name: account_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customer')
+                field: customer_id
+
+      - name: account_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['current', 'savings']
+
+      - name: currency
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['EGP']
+
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['active', 'frozen']
+
+  - name: stg_book_balance
+    description: "Daily closing balance per account from the book (general ledger)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [account_id, balance_date]
+
+    columns:
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_account')
+                field: account_id
+
+      - name: balance_date
+        data_tests:
+          - not_null
+
+      - name: closing_balance
+        data_tests:
+          - not_null
+
+  - name: stg_merchant
+    description: "One row per merchant."
+    columns:
+      - name: merchant_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: category
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['grocery', 'restaurant', 'transport', 'pharmacy', 'fuel', 'electronics', 'education']
+
+  - name: stg_transaction
+    description: "Attempted financial transactions. Amount is always positive, while direction determines the money flow. Failed transactions do not affect the account balance."
+    columns:
+      - name: transaction_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: account_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_account')
+                field: account_id
+
+      - name: merchant_id
+        description: "NULL is allowed for transfers and payroll transactions."
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_merchant')
+                field: merchant_id
+
+      - name: direction
+        description: "credit means money enters the account, debit means money leaves it."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['credit', 'debit']
+
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['card', 'transfer', 'payroll', 'refund']
+
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['success', 'failed']
+
+      - name: amount
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+
+      - name: balance_after
+        data_tests:
+          - not_null
+
+  - name: stg_refund
+    description: "Refund requests linked to an original transaction."
+    columns:
+      - name: refund_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: transaction_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_transaction')
+                field: transaction_id
+
+      - name: amount
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['completed', 'failed']
+
+  - name: stg_chargeback
+    description: "Disputes raised on card transactions. resolved_at is NULL while the dispute is open."
+    columns:
+      - name: chargeback_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: transaction_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_transaction')
+                field: transaction_id
+
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['opened', 'under_review', 'won', 'lost']
+
+  - name: stg_settlement
+    description: "Settlement records received from the payment provider. Gross amount must match the original transaction amount, and net amount must equal gross amount minus fees."
+    columns:
+      - name: settlement_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: provider_ref
+        data_tests:
+          - unique
+          - not_null
+
+      - name: transaction_id
+        description: "NULL is allowed by the database DDL, but records are expected to carry a transaction_id."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_transaction')
+                field: transaction_id
+
+      - name: gross_amount
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+
+      - name: fee_amount
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+
+      - name: settled_amount
+        data_tests:
+          - not_null
+
+      - name: settled_date
+        data_tests:
+          - not_null
