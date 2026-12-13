@@ -1,5 +1,4 @@
--- G3: مجموع الـrefunds المكتملة على أي معاملة ما يتجاوزش مبلغها الأصلي.
--- الـchargebacks مش داخلة هنا (risk event، مش financial event).
+
 with refunds as (
     select
         transaction_id,
