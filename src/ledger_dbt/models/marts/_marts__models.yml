@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: dim_customer
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [not_null]
+      - name: is_current
+        data_tests: [not_null]
+
+  - name: dim_account
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+
+  - name: dim_merchant
+    columns:
+      - name: merchant_id
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: fact_transactions
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        data_tests: [not_null]
+
+  - name: fact_refunds
+    columns:
+      - name: refund_id
+        data_tests: [unique, not_null]
+
+  - name: fact_chargebacks
+    columns:
+      - name: chargeback_id
+        data_tests: [unique, not_null]
+
+  - name: fact_settlements
+    columns:
+      - name: settlement_id
+        data_tests: [unique, not_null]
+
+  - name: mart_settlement_reconciliation
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: recon_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['failed_not_settled', 'failed_but_settled', 'missing_settlement', 'duplicate_settlement', 'amount_mismatch', 'late_settlement', 'matched', 'unclassified']
+
+  - name: mart_daily_balance_reconciliation
+    columns:
+      - name: account_id
+        data_tests: [not_null]
+      - name: recon_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['match', 'mismatch']
