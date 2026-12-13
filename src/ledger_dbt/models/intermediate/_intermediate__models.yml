@@ -1,0 +1,38 @@
+version: 2
+
+models:
+  - name: int_transaction_ledger
+    description: "One successful account transaction. Refunds are included through channel = 'refund', while chargebacks are excluded"
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: account_id
+        data_tests: [not_null]
+      - name: signed_amount
+        data_tests: [not_null]
+
+  - name: int_account_opening_balance
+    description: "Opening balance for each account, derived from its first transaction or from the account book if no transactions exist."
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: opening_balance
+        data_tests: [not_null]
+
+  - name: int_daily_ledger_balance
+    description: "Daily closing balance per account, calculated from the ledger. Grain: account_id + balance_date (enforced by a singular test)."
+    columns:
+      - name: account_id
+        data_tests: [not_null]
+      - name: balance_date
+        data_tests: [not_null]
+      - name: ledger_closing_balance
+        data_tests: [not_null]
+
+  - name: int_settlement_candidates
+    description: "One card transaction attempt with its settlement count. Missing and duplicate settlements are recorded as counts here and classified in the mart."
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: settlement_count
+        data_tests: [not_null]

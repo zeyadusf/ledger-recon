@@ -31,7 +31,7 @@ no_movements as (
         b.account_id,
         b.closing_balance as opening_balance,
         'book_balance_no_movements' as source
-    from {{  ('stg_book_balance') }} b
+    from {{ ref('stg_book_balance') }} b
     where b.account_id not in (select account_id from {{ ref('stg_transaction') }})
     qualify row_number() over (partition by b.account_id order by b.balance_date) = 1
 )
