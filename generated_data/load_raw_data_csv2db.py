@@ -14,8 +14,9 @@ from pathlib import Path
 
 import psycopg
 
-ENV_FILE = Path(".env")
-RAW_DIR = Path(os.getenv("RAW_DIR", "/root/DataEngineer/ledger-recon/generated_data/data/raw"))
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ENV_FILE = PROJECT_ROOT / ".env"
+RAW_DIR = Path(os.getenv("RAW_DIR", str(PROJECT_ROOT / "generated_data" / "data" / "raw")))
 CHUNK = 1 << 20  # 1 MB
 
 # (csv name, target table) in dependency order
