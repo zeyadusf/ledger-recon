@@ -225,3 +225,12 @@ __marimo__/
 generated_data/data/raw/*
 injected_error.csv
 data/extract
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Local Airflow test home
+.airflow_test/
+.venv-airflow/
+
