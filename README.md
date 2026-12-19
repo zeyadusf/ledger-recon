@@ -559,7 +559,7 @@ The commands below are based on the actual repository scripts and the verified l
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repo-url> ledger-recon
+git clone https://github.com/zeyadusf/ledger-recon.git ledger-recon
 cd ledger-recon
 ```
 
