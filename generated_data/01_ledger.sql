@@ -1,4 +1,4 @@
--- 01_ledger.sql : Postgres operational ledger (المصدر الأساسي للداتا المولّدة)
+﻿-- 01_ledger.sql : Postgres operational ledger 
 
 CREATE SCHEMA IF NOT EXISTS ledger;
 CREATE SCHEMA IF NOT EXISTS provider;
@@ -7,7 +7,7 @@ CREATE SCHEMA IF NOT EXISTS provider;
 -- ledger schema
 -- =========================
 
-CREATE TABLE ledger.customer (
+CREATE TABLE IF NOT EXISTS ledger.customer (
     id          bigint       PRIMARY KEY,
     full_name   varchar(120) NOT NULL,
     gender      char(1)      NOT NULL CHECK (gender IN ('M', 'F')),
@@ -16,8 +16,8 @@ CREATE TABLE ledger.customer (
     joined_at   timestamp    NOT NULL
 );
 
--- SCD2: صف لكل فترة بنفس الحالة. valid_to = NULL يعني الفترة الحالية.
-CREATE TABLE ledger.customer_history (
+-- SCD2:
+CREATE TABLE IF NOT EXISTS ledger.customer_history (
     customer_id bigint      NOT NULL REFERENCES ledger.customer (id),
     valid_from  timestamp   NOT NULL,
     valid_to    timestamp,
@@ -28,7 +28,7 @@ CREATE TABLE ledger.customer_history (
     CHECK (valid_to IS NULL OR valid_to > valid_from)
 );
 
-CREATE TABLE ledger.account (
+CREATE TABLE IF NOT EXISTS ledger.account (
     id           bigint      PRIMARY KEY,
     customer_id  bigint      NOT NULL REFERENCES ledger.customer (id),
     account_type varchar(20) NOT NULL,
@@ -37,7 +37,7 @@ CREATE TABLE ledger.account (
     opened_at    timestamp   NOT NULL
 );
 
-CREATE TABLE ledger.merchant (
+CREATE TABLE IF NOT EXISTS ledger.merchant (
     id          bigint       PRIMARY KEY,
     name        varchar(120) NOT NULL,
     category    varchar(30)  NOT NULL CHECK (category IN (
@@ -46,12 +46,11 @@ CREATE TABLE ledger.merchant (
     governorate varchar(60)  NOT NULL
 );
 
--- العمليات (محاولات). الفاشلة بتتسجل وما بتأثرش على الرصيد.
-CREATE TABLE ledger.transaction (
+CREATE TABLE IF NOT EXISTS ledger.transaction (
     id              bigint         PRIMARY KEY,
     account_id      bigint         NOT NULL REFERENCES ledger.account (id),
-    merchant_id     bigint         REFERENCES ledger.merchant (id),   -- NULL للتحويلات
-    created_at      timestamp      NOT NULL,                          -- UTC، بالثانية
+    merchant_id     bigint         REFERENCES ledger.merchant (id),   -- NULL Ù„Ù„ØªØ­ÙˆÙŠÙ„Ø§Øª
+    created_at      timestamp      NOT NULL,                          -- UTCØŒ Ø¨Ø§Ù„Ø«Ø§Ù†ÙŠØ©
     direction       varchar(6)     NOT NULL CHECK (direction IN ('debit', 'credit')),
     channel         varchar(20)    NOT NULL,
     amount          numeric(14, 2) NOT NULL CHECK (amount > 0),
@@ -61,10 +60,10 @@ CREATE TABLE ledger.transaction (
     CHECK ((status = 'failed') = (failure_reason IS NOT NULL))
 );
 
-CREATE INDEX ix_transaction_account_time
+CREATE INDEX IF NOT EXISTS ix_transaction_account_time
     ON ledger.transaction (account_id, created_at, id);
 
-CREATE TABLE ledger.refund (
+CREATE TABLE IF NOT EXISTS ledger.refund (
     id             bigint         PRIMARY KEY,
     transaction_id bigint         NOT NULL REFERENCES ledger.transaction (id),
     created_at     timestamp      NOT NULL,
@@ -72,7 +71,7 @@ CREATE TABLE ledger.refund (
     status         varchar(10)    NOT NULL CHECK (status IN ('completed', 'failed'))
 );
 
-CREATE TABLE ledger.chargeback (
+CREATE TABLE IF NOT EXISTS ledger.chargeback (
     id             bigint         PRIMARY KEY,
     transaction_id bigint         NOT NULL REFERENCES ledger.transaction (id),
     opened_at      timestamp      NOT NULL,
@@ -82,8 +81,7 @@ CREATE TABLE ledger.chargeback (
     CHECK ((status IN ('won', 'lost')) = (resolved_at IS NOT NULL))
 );
 
--- رصيد الدفتر: بيتولد من كود مستقل عن كود العمليات (ده اللي بيخلي الـ reconciliation حقيقي)
-CREATE TABLE ledger.book_balance (
+CREATE TABLE IF NOT EXISTS ledger.book_balance (
     account_id      bigint         NOT NULL REFERENCES ledger.account (id),
     balance_date    date           NOT NULL,
     closing_balance numeric(14, 2) NOT NULL,
@@ -91,10 +89,9 @@ CREATE TABLE ledger.book_balance (
 );
 
 -- =========================
--- provider schema (ملف التسوية، جاي من طرف تاني)
--- =========================
+-- provider schema 
 
-CREATE TABLE provider.settlement (
+CREATE TABLE IF NOT EXISTS provider.settlement (
     id             bigint         PRIMARY KEY,
     provider_ref   varchar(40)    NOT NULL UNIQUE,
     transaction_id bigint         REFERENCES ledger.transaction (id),
