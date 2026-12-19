@@ -18,7 +18,7 @@ from faker import Faker
 
 # ---------- Config ----------
 SEED = 42
-OUT_DIR = Path("data/raw")
+OUT_DIR = Path(__file__).resolve().parent / "data" / "raw"
 START = datetime(2024, 1, 1)
 END = datetime(2025, 12, 31, 23, 59, 59)
 N_DAYS = (END.date() - START.date()).days + 1
