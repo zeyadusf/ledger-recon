@@ -1,8 +1,9 @@
+import argparse
 import os
 from datetime import date
 from pathlib import Path
+
 from dotenv import load_dotenv
-load_dotenv()
 
 import psycopg
 from psycopg import sql
@@ -11,7 +12,8 @@ import pyarrow.parquet as pq
 
 from src.extract.schema import TABLES
 
-OUT_ROOT = Path("data/extract")
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+OUT_ROOT = PROJECT_ROOT / "data" / "extract"
 BATCH_SIZE = 50_000
 
 
@@ -38,8 +40,22 @@ def extract_table(conn: psycopg.Connection, qualified: str, schema: pa.Schema, r
     return rows_written
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Extract Postgres tables to Parquet partitions.")
+    parser.add_argument(
+        "--extract-date",
+        default=date.today().isoformat(),
+        help="Partition date (YYYY-MM-DD). Defaults to today. Airflow passes {{ ds }}.",
+    )
+    args = parser.parse_args()
+    date.fromisoformat(args.extract_date)  # validates the format early
+    return args
+
+
 def main() -> None:
-    run_date = date.today().isoformat()
+    load_dotenv(PROJECT_ROOT / ".env")
+    args = parse_args()
+    run_date = args.extract_date
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
         conn.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
@@ -47,7 +63,7 @@ def main() -> None:
 
         for qualified, schema in TABLES.items():
             n = extract_table(conn, qualified, schema, run_date)
-            print(f"{qualified}: {n} rows")
+            print(f"{qualified}: {n} rows -> extract_date={run_date}")
 
 
 if __name__ == "__main__":
